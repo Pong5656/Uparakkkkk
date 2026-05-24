@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจำลองข้อสอบ: การแปลงหน่วย & คำอุปสรรค</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap');
+
+        :root {
+            --bg: #f8fafc;
+            --paper: #ffffff;
+            --text: #0f172a;
+            --border: #475569;
+            --blank: #cbd5e1;
+            --ans: #dc2626;
+            --primary: #2563eb;
+        }
+
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            font-size: 16px;
+        }
+
+        /* --- Tabs --- */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            justify-content: center;
+        }
+        .tab-btn {
+            font-family: inherit;
+            font-size: 1.1em;
+            font-weight: bold;
+            padding: 12px 25px;
+            background-color: #e2e8f0;
+            color: #64748b;
+            border: none;
+            border-radius: 8px 8px 0 0;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .tab-btn.active {
+            background-color: var(--primary);
+            color: white;
+        }
+        .content {
+            background: var(--paper);
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            display: none;
+        }
+        .content.active { display: block; }
+
+        /* --- Exam Mode (เหมือนในรูป) --- */
+        .exam-box {
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            padding: 20px 30px;
+            margin-bottom: 25px;
+            position: relative;
+            background-color: #fff;
+            box-shadow: 2px 2px 0px rgba(0,0,0,0.1);
+        }
+        .row {
+            font-size: 1.5em;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: baseline;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        .u-line {
+            display: inline-block;
+            border-bottom: 2px solid var(--text);
+            min-width: 100px;
+            text-align: center;
+            padding: 0 10px;
+            color: var(--ans);
+            font-weight: bold;
+            min-height: 35px;
+        }
+        .u-line.hide-ans {
+            color: transparent;
+        }
+        
+        .hint-box {
+            margin-top: 15px;
+            background-color: #fef2f2;
+            border-left: 4px solid var(--ans);
+            padding: 10px 15px;
+            font-size: 1.1em;
+            color: #991b1b;
+            display: none;
+        }
+        .hint-box.show { display: block; }
+
+        .btn-group {
+            text-align: center;
+            margin-top: 30px;
+            border-top: 2px dashed #e2e8f0;
+            padding-top: 20px;
+        }
+        button.action-btn {
+            font-family: inherit;
+            font-size: 1.1em;
+            padding: 10px 20px;
+            margin: 0 5px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            color: white;
+            transition: 0.2s;
+        }
+        .btn-gen { background-color: #059669; }
+        .btn-gen:hover { background-color: #047857; }
+        .btn-show { background-color: #475569; }
+        .btn-show:hover { background-color: #334155; }
+
+        /* --- Flashcard Mode --- */
+        .fc-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+        .flip-card {
+            background-color: transparent;
+            width: 350px;
+            height: 250px;
+            perspective: 1000px;
+        }
+        .flip-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.4s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+        .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
+        .fc-front, .fc-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+        .fc-front {
+            background-color: white;
+            border: 4px solid var(--primary);
+            color: var(--text);
+        }
+        .fc-back {
+            background-color: var(--primary);
+            color: white;
+            transform: rotateY(180deg);
+        }
+        .fc-sym { font-size: 4em; font-weight: bold; color: var(--primary); }
+        .fc-front .fc-desc { font-size: 1.2em; color: #64748b; margin-top: 10px; }
+        .fc-name { font-size: 2em; font-weight: bold; margin-bottom: 10px; }
+        .fc-pow { font-size: 3.5em; font-weight: bold; }
+        
+        .fc-nav { display: flex; gap: 15px; }
+        .fc-nav button {
+            font-family: inherit; font-size: 1.1em; padding: 10px 25px;
+            background: #e2e8f0; border: none; border-radius: 8px; cursor: pointer; font-weight: bold;
+        }
+        .fc-nav button:hover { background: #cbd5e1; }
+
+        @media print {
+            .tabs, .btn-group, .fc-container { display: none !important; }
+            body { background: white; padding: 0; }
+            .exam-box { page-break-inside: avoid; }
+            .u-line { color: transparent !important; }
+            .hint-box { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="tabs no-print">
+        <button class="tab-btn active" onclick="switchTab('exam')">📝 กระดาษข้อสอบ (สุ่มโจทย์)</button>
+        <button class="tab-btn" onclick="switchTab('flashcard')">📇 แฟลชการ์ด (ท่องจำ)</button>
+    </div>
+
+    <div id="exam-sec" class="content active">
+        <h2 style="text-align: center; margin-top: 0;">แบบจำลองข้อสอบฟิสิกส์</h2>
+        <p style="text-align: center; color: #64748b; margin-bottom: 30px;">
+            วิเคราะห์โจทย์เองก่อน แล้วค่อยกดดูเฉลยเพื่อเช็คสเต็ปการคิด<br>
+            (เลขชี้กำลังเดิม + ตัวหน้า - ตัวหลัง)
+        </p>
+
+        <div id="exam-paper"></div>
+
+        <div class="btn-group no-print">
+            <button class="action-btn btn-gen" onclick="generateExam()">🔄 สุ่มโจทย์ใหม่ 5 ชุด</button>
+            <button class="action-btn btn-show" id="toggle-ans-btn" onclick="toggleAnswers()">👀 ตรวจคำตอบ & ดูวิธีคิด</button>
+        </div>
+    </div>
+
+    <div id="flashcard-sec" class="content">
+        <h2 style="text-align: center; margin-top: 0;">ท่องจำคำอุปสรรค</h2>
+        <p style="text-align: center; color: #64748b;">กดที่การ์ดเพื่อพลิกดูชื่อและเลขชี้กำลัง</p>
+        
+        <div class="fc-container">
+            <div class="flip-card" id="fcard" onclick="flipCard()">
+                <div class="flip-card-inner">
+                    <div class="fc-front">
+                        <div class="fc-sym" id="fc-front-sym">T</div>
+                        <div class="fc-desc">สัญลักษณ์ (Symbol)</div>
+                    </div>
+                    <div class="fc-back">
+                        <div class="fc-name" id="fc-back-name">เทระ (Tera)</div>
+                        <div class="fc-pow" id="fc-back-pow">10¹²</div>
+                    </div>
+                </div>
+            </div>
+            <div class="fc-nav">
+                <button onclick="prevCard()">⬅️ ก่อนหน้า</button>
+                <button onclick="nextCard()">ถัดไป ➡️</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // ฐานข้อมูลคำอุปสรรค 12 ถึง -12
+    const prefixes = [
+        { sym: 'T', name: 'เทระ', power: 12 },
+        { sym: 'G', name: 'จิกะ', power: 9 },
+        { sym: 'M', name: 'เมกะ', power: 6 },
+        { sym: 'k', name: 'กิโล', power: 3 },
+        { sym: 'h', name: 'เฮกโต', power: 2 },
+        { sym: 'da', name: 'เดคา', power: 1 },
+        { sym: 'd', name: 'เดซิ', power: -1 },
+        { sym: 'c', name: 'เซนติ', power: -2 },
+        { sym: 'm', name: 'มิลลิ', power: -3 },
+        { sym: 'µ', name: 'ไมโคร', power: -6 },
+        { sym: 'n', name: 'นาโน', power: -9 },
+        { sym: 'p', name: 'พิโก', power: -12 }
+    ];
+    
+    // สำหรับคำนวณ (รวมหน่วยฐาน)
+    const prefixesCalc = [...prefixes, { sym: '', name: 'หน่วยฐาน', power: 0 }];
+    const unitsList = ['m', 'g', 'A', 'Hz', 's', 'W', 'N'];
+
+    // แปลงตัวเลขเป็นตัวยก (Superscript)
+    const supMap = {'-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹'};
+    function toSup(num) {
+        return num.toString().split('').map(c => supMap[c] || c).join('');
+    }
+
+    // --- ระบบ Tabs ---
+    function switchTab(tab) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+        if(tab === 'exam') {
+            document.querySelectorAll('.tab-btn')[0].classList.add('active');
+            document.getElementById('exam-sec').classList.add('active');
+        } else {
+            document.querySelectorAll('.tab-btn')[1].classList.add('active');
+            document.getElementById('flashcard-sec').classList.add('active');
+        }
+    }
+
+    // --- ระบบ Flashcard ---
+    let fcIndex = 0;
+    function updateFC() {
+        let card = document.getElementById('fcard');
+        card.classList.remove('flipped');
+        setTimeout(() => {
+            let p = prefixes[fcIndex];
+            document.getElementById('fc-front-sym').innerText = p.sym;
+            document.getElementById('fc-back-name').innerText = p.name;
+            document.getElementById('fc-back-pow').innerText = `10${toSup(p.power)}`;
+        }, 150);
+    }
+    function flipCard() { document.getElementById('fcard').classList.toggle('flipped'); }
+    function nextCard() { fcIndex = (fcIndex + 1) % prefixes.length; updateFC(); }
+    function prevCard() { fcIndex = (fcIndex - 1 + prefixes.length) % prefixes.length; updateFC(); }
+
+    // --- ระบบข้อสอบ (Exam Mode) ---
+    let ansRevealed = false;
+
+    function generateExam() {
+        const paper = document.getElementById('exam-paper');
+        paper.innerHTML = '';
+        ansRevealed = false;
+        document.getElementById('toggle-ans-btn').innerText = '👀 ตรวจคำตอบ & ดูวิธีคิด';
+
+        for(let i=0; i<5; i++) {
+            // ข้อ 1: ถามความจำ
+            let p1 = prefixes[Math.floor(Math.random() * prefixes.length)];
+            
+            // ข้อ 2: ถามคำนวณ
+            let u = unitsList[Math.floor(Math.random() * unitsList.length)];
+            let pf = prefixesCalc[Math.floor(Math.random() * prefixesCalc.length)];
+            let pt = prefixesCalc[Math.floor(Math.random() * prefixesCalc.length)];
+            while(pf.sym === pt.sym) pt = prefixesCalc[Math.floor(Math.random() * prefixesCalc.length)];
+            
+            let baseNum = Math.floor(Math.random() * 9) + 1; // 1-9
+            let startPow = Math.floor(Math.random() * 15) - 7; // -7 ถึง 7
+            let finalPow = startPow + pf.power - pt.power;
+
+            // วิธีคิดสำหรับโชว์
+            let step1Str = pf.power >= 0 ? `+${pf.power}` : `${pf.power}`;
+            let step2Str = pt.power >= 0 ? `-(+${pt.power})` : `-(${pt.power})`;
+
+            let box = document.createElement('div');
+            box.className = 'exam-box';
+            box.innerHTML = `
+                <div class="row">
+                    1. <span class="u-line" style="color: #0f172a; border-bottom: none; text-decoration: underline;">${p1.sym}</span> 
+                    = <span class="u-line hide-ans ans-target">${p1.name}</span> 
+                    = <span class="u-line hide-ans ans-target">10${toSup(p1.power)}</span>
+                </div>
+                <div class="row">
+                    2. ${baseNum} &times; 10${toSup(startPow)} ${pf.sym}${u} 
+                    = <span class="u-line hide-ans ans-target" style="min-width: 120px;">${baseNum} &times; 10${toSup(finalPow)}</span> ${pt.sym}${u}
+                </div>
+                <div class="hint-box hint-target">
+                    <b>🎯 สเต็ปลัดตัดช้อยส์:</b> เลขชี้กำลังเดิม (<b>${startPow}</b>) 
+                    รวมกับตัวหน้า (<b>${step1Str}</b>) หักลบตัวหลัง (<b>${step2Str}</b>) 
+                    ➔ <b>${startPow} ${step1Str} ${step2Str} = ${finalPow}</b>
+                </div>
+            `;
+            paper.appendChild(box);
+        }
+    }
+
+    function toggleAnswers() {
+        ansRevealed = !ansRevealed;
+        document.querySelectorAll('.ans-target').forEach(el => {
+            if(ansRevealed) el.classList.remove('hide-ans');
+            else el.classList.add('hide-ans');
+        });
+        document.querySelectorAll('.hint-target').forEach(el => {
+            if(ansRevealed) el.classList.add('show');
+            else el.classList.remove('show');
+        });
+        document.getElementById('toggle-ans-btn').innerText = ansRevealed ? 'ซ่อนเฉลย' : '👀 ตรวจคำตอบ & ดูวิธีคิด';
+    }
+
+    // โหลดครั้งแรก
+    window.onload = () => {
+        updateFC();
+        generateExam();
+    };
+</script>
+
+</body>
+</html>
